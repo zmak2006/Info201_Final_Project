@@ -1,0 +1,487 @@
+---
+title: "The Halon Question: Atmospheric Halon-1211 and Polar-Cap Ozone, 2003–2019"
+author: "Zhihang Mai, Alexander Nickle, Andrew Altamirano"
+date: today
+format:
+  dashboard:
+    theme: lux
+    embed-resources: true
+---
+
+```{r}
+#| include: false
+library(tidyverse)
+library(lubridate)
+library(knitr)
+library(plotly)
+library(scales)
+library(DT)
+```
+
+# I: Introduction
+
+## Row {height="60%"}
+
+::: {.card title = "Topical Overview"}
+
+The ozone layer shields the Earth from solar ultraviolet (UV) radiation. When scientists discovered the Antarctic "ozone hole" last century, the international response was to phase out chlorofluorocarbons (CFCs), which were understood to be the principal cause of stratospheric ozone depletion, and the layer has since shown signs of recovery. However, while CFCs received most of the attention, there's another class of substances that can potentially damage the ozone in a similar way: halons. These compounds were used in fire-suppression systems — particularly in aircraft, military equipment, and server rooms — because they can extinguish fires without damaging electronics or leaving any residue. Per molecule, halons are far more destructive to ozone than CFCs; they contain bromine, and bromine catalyzes ozone destruction roughly 45–50 times more efficiently per atom than chlorine.
+
+Halons also fell under the Montreal Protocol — but under a different set of control measures. Rather than ban production outright, the Protocol emphasized "banking" and recycling existing halons, since there was no good replacement for them and they were already deeply ingrained into our fire safety infrastructure. This process involves collecting and storing the Halons that are already in use, and recapturing them when they are used to prevent them from reaching the Ozone. This raises a substantive question. CFCs had a clear trajectory; production ceased, concentrations fell, and ozone began to recover. For halons the outlook is far less certain. The existing bank of halons may leak, be improperly disposed of, or simply remain in service for decades. Because halon molecules are so potent and long-lived, even modest continued releases could continue damaging the ozone despite ceasing CFC usage.
+
+**The three question this project asks are:**
+
+**RQ1 - Trend:** Has Alert Halon-1211 concentration declined over the matched 2003-2020 window, or has it plateaued during the banking era?
+
+**RQ2 - Association:** Is there an association between Halon-1211 and polar-cap ozone, and does its sign match the expectation that lower halon loading accompanies higher ozone (recovery)?
+
+**RQ3 - Seasonality:** Is there seasonality in polar-cap ozone and in Halon-1211.
+
+For background information, we drew on an independent source: [Montreal Protocol background from UNEP](https://www.unep.org/ozonaction/who-we-are/about-montreal-protocol), which explains the banking approach for halons but does not provide the data we analyzed.
+
+The data we use to answer these questions come from two public sources. The first is NOAA's Global Monitoring Laboratory HATS flask measurements of Halon-1211 ([NOAA HATS](https://gml.noaa.gov/data/data.php)), restricted to the Alert station (82.5°N, the highest-latitude site in the network). The second is NASA Ozone Watch Northern Hemisphere polar-cap ozone ([NASA Ozone Watch](https://ozonewatch.gsfc.nasa.gov/meteorology/NH.html)), daily column totals in Dobson Units, 2003–2020.
+
+This analysis answers an important question due to the experimental nature of the policies around it. Unlike a production ban, it leaves a stock of ozone-depleting substance in circulation. Policy analysts evaluating the Protocol's non-CFC provisions need to know whether halon levels actually fall under this approach, and whether the ozone layer recovers as expected.
+
+The ethical considerations are modest: neither dataset contains personal data, and both NOAA and NASA publish public codebooks, satisfying accountability and transparency. The main limitations are spatial and temporal. Both sources over-represent the high northern latitudes and say nothing about the tropics or the Southern Hemisphere; the Alert flask record is discrete and irregular, with roughly one sample every 8 days, so the matched days are not consecutive and the daily series is sparse; and the polar-cap ozone is a spatial average rather than a point measurement, so it describes a related but not identical air mass to Alert's. We report these limitations rather than ignoring them.
+
+:::
+
+::: {.card title = "Flair Image"}
+
+```{r}
+#| echo: false
+#| fig-cap: "The ozone layer protects life on Earth from solar ultraviolet radiation. Image: NASA Science."
+#| out-width: "70%"
+knitr::include_graphics("https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/153000/153523/ozone_geos5_20240928.jpg")
+```
+
+:::
+
+## Row {height="40%"}
+
+::: {.card title = "Data Context - NOAA HATS Halon-1211"}
+
+**Public source and link.** The dataset is publicly available through NOAA's Global Monitoring Laboratory HATS archive at <https://gml.noaa.gov/data/data.php>. The specific flask file we use is `HAL1211_GCMS_flask.txt`.
+
+**Creator.** The dataset was created and is maintained by the National Oceanic and Atmospheric Administration (NOAA), Global Monitoring Laboratory (GML), through its Halocarbons and other Atmospheric Trace Species (HATS) program. Measurements are made by NOAA GML staff and cooperators at the station network.
+
+**What was measured and how.** The dataset records the dry-air mole fraction of Halon-1211 (CBrClF₂) in the atmosphere, in parts per trillion (ppt), from discrete flask samples collected at a global network of stations and analysed by gas chromatography–mass spectrometry (GC-MS). Each row is one flask measurement, with a site code, decimal date, sampling datetime, wind direction and speed, the Halon-1211 value, and its standard deviation.
+
+**How many recordings.** The raw file contains 15,874 rows across all stations. After filtering to the Alert station (`site == "alt"`) and dropping missing values, we obtain 1273 daily Alert values from Feb 1992 through the 2020s.
+
+**When and where.** Sampling at Alert, Nunavut, Canada (about 82.5°N) spans February 1992 to the present, irregularly — gaps between flask samples range from days to weeks. Alert is the highest-latitude station in the NOAA network, which places it in the same broad latitude band as the polar-cap ozone variable we join against.
+
+**How well the sample represents the population.** The sample is a single high-Arctic point measurement, so it allows us to know the local Alert halon trend well, because the station has one of the longest high-Arctic halon records, but it cannot represent global, tropical, or Southern Hemisphere halon loading. A second shortcoming is that flask sampling is discrete and uneven, so daily series is sparse rather than continuous; a benefit is that the station's high-latitude location makes it a reasonable proxy for polar air masses relevant to the ozone question we ask.
+
+:::
+
+::: {.card title = "Data Context - NASA Ozone Watch Polar-Cap Ozone"}
+
+**Public source and link.** The dataset is publicly available through NASA Ozone Watch at <https://ozonewatch.gsfc.nasa.gov/meteorology/NH.html>, specifically the Northern Hemisphere polar-cap files `to3capn_YYYY_toms+omi+omps.txt` for 2003–2019.
+
+**Creator.** The dataset was created and is maintained by NASA's Goddard Space Flight Center (GSFC), combining retrievals from the TOMS, OMI, and OMPS satellite instruments.
+
+**What was measured and how.** The dataset records the Northern Hemisphere polar-cap total ozone column in Dobson Units (DU), retrieved daily from satellite measurements of backscattered ultraviolet radiation and averaged over the polar cap. Each row is one day, with the measured daily value (`Data`) plus climatological summary columns (`Mean`, `P10`, `P90`, `Maximum`, etc.), of which we use only the measured `Data`.
+
+**How many recordings.** The 17 annual files contain 6205 daily rows in total; after cleaning we obtain 6167 values, one for each day from 2003 through 2019.
+
+**When and where.** The record covers 1978–present, daily, over the Northern Hemisphere polar cap (the high-Arctic region). Each annual file runs roughly July 1 of the named year through the following June, so the files are not aligned to calendar years; we handle this by using the parsed date rather than the file label.
+
+**How well the sample represents the population.** The sample gives complete, gap-free daily coverage of a defined geographic region, which is a clear benefit: there are no missing days to bias the monthly means. The main shortcoming is that the value is a spatial average over the polar cap, not a point measurement, so it describes a broader air mass than Alert's single flask site. It also says nothing about mid-latitudes, the tropics, or the Southern Hemisphere, so it supports claims about Arctic polar-cap ozone specifically, not global ozone.
+
+:::
+
+::: {.card title = "How the Two Datasets Fit Together"}
+
+Together, the two datasets let us ask whether a local high-Arctic halon record co-varies with a regional polar-cap ozone record over the days they share. Neither dataset alone could answer this: the halon record tells us about the source chemical but not about the ozone response, and the ozone record tells us about the stratospheric outcome but not about the halon driver. Joining them on date gives us a paired daily series of 769 days that we use for the trend, association, and seasonality questions in Part II. The main caveat is that the two samples describe related but not identical air masses — a single station versus a regional average — so any association we find is a lower bound on the true coupling, and we report it as such.
+
+:::
+
+# II.A: Visualizations
+
+## Row
+
+::: {.card title="Overview of Part II"}
+
+This part presents the three questions from Part I, each as a section with at least one visualization built from the joined dataset `joined_clean`. Every code chunk is shown so the analysis can be checked and reproduced. Each section explains why the chosen visualization helps answer the question, and a tools inventory closes the part.
+
+:::
+
+## Row
+
+::: {.card title="Load the Raw Data"}
+
+Before any transformation, we load both raw files. The NOAA flask file is tab-delimited with two metadata lines and a header line, so we skip the first two lines and supply our own column names, including `datetime` for the `yyyymmdd hhmmss` field, and pass NOAA's missing-value codes to `na =`. The NASA files are whitespace-delimited with five metadata lines plus a header, so we skip six lines and supply column names ourselves.
+
+```{r}
+#| code-fold: true
+#| echo: true
+halon_raw <- read_tsv(
+  "HAL1211_GCMS_flask.txt",
+  skip = 2,
+  col_names = c("site", "dec_date", "datetime", "wind_dir",
+                "wind_spd", "HAL1211", "HAL1211_sd"),
+  col_types = cols(
+    site = col_character(), dec_date = col_double(),
+    datetime = col_character(), wind_dir = col_double(),
+    wind_spd = col_double(), HAL1211 = col_double(),
+    HAL1211_sd = col_double()
+  ),
+  na = c("-999.99", "-999", "nd", "NA", ""),
+  show_col_types = FALSE
+)
+
+ozone_files <- c(
+  "to3capn_2003_toms+omi+omps.txt",
+  "to3capn_2004_toms+omi+omps.txt",
+  "to3capn_2005_toms+omi+omps.txt",
+  "to3capn_2006_toms+omi+omps.txt",
+  "to3capn_2007_toms+omi+omps.txt",
+  "to3capn_2008_toms+omi+omps.txt",
+  "to3capn_2009_toms+omi+omps.txt",
+  "to3capn_2010_toms+omi+omps.txt",
+  "to3capn_2011_toms+omi+omps.txt",
+  "to3capn_2012_toms+omi+omps.txt",
+  "to3capn_2013_toms+omi+omps.txt",
+  "to3capn_2014_toms+omi+omps.txt",
+  "to3capn_2015_toms+omi+omps.txt",
+  "to3capn_2016_toms+omi+omps.txt",
+  "to3capn_2017_toms+omi+omps.txt",
+  "to3capn_2018_toms+omi+omps.txt",
+  "to3capn_2019_toms+omi+omps.txt"
+)
+
+ozone_raw <- map(ozone_files, function(f) {
+  read_table(
+    f,
+    skip = 6,
+    col_names = c("Date", "Data", "Minimum", "P10", "P30", "Mean", "P70", "P90", "Maximum"),
+    na = c("-9999.0", "-9999", "NA", ""),
+    show_col_types = FALSE
+  ) |>
+    mutate(source_year = str_extract(f, "\\d{4}"))
+}) |>
+  bind_rows()
+```
+
+
+:::
+
+::: {.card title="Glimpse the Data"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+glimpse(halon_raw)
+glimpse(ozone_raw)
+```
+
+:::
+
+## Row
+
+::: {.card title="Join the Data"}
+
+We use `filter` to restrict the NOAA data to the Alert station, because different stations sample different air masses. We use `mutate` to turn the raw `yyyymmdd hhmmss` string into a proper Date, and we also create a `year_month` column with `floor_date()`; the join itself is on date, but the month column is needed for RQ3, where we group values by calendar month to examine seasonality, and for the month-by-year heatmap. We use `summarize` to collapse multiple readings on the same day into a daily mean. The output is the number of data points in the joined data sets.
+
+```{r}
+#| code-fold: true
+#| echo: true
+halon_daily <- halon_raw |>
+  filter(site == "alt", !is.na(HAL1211)) |>
+  mutate(
+    date = as.Date(substr(datetime, 1, 8), format = "%Y%m%d"),
+    year_month = floor_date(date, "month")
+  ) |>
+  filter(!is.na(date)) |>
+  group_by(date, year_month) |>
+  summarize(h1211_ppt = mean(HAL1211), .groups = "drop")
+
+ozone_daily <- ozone_raw |>
+  mutate(date = as.Date(Date), year_month = floor_date(date, "month")) |>
+  filter(!is.na(Data), !is.na(date)) |>
+  group_by(date, year_month) |>
+  summarize(ozone_du = mean(Data, na.rm = TRUE), .groups = "drop")
+
+joined_clean <- inner_join(halon_daily, ozone_daily, by = c("date", "year_month"))
+
+nrow(joined_clean)
+```
+
+:::
+
+::: {.card title="Tools Used and Justifications"}
+
+**Basic tools used.** We use `filter` (Alert station restriction, NA removal), `mutate` (Date parsing, month keys, calendar month, year), `summarize` (monthly means, seasonal amplitudes), and `pivot_longer` (RQ2 faceting, RQ3 boxplot/amplitude). Each is justified above: `filter` because stations sample different air masses; `mutate` because the join and OLS (Ordinary Least Square) require derived date columns; `summarize` because the two sources are at different resolutions and must meet at a monthly grain; `pivot_longer` because two variables in different units cannot share a y-axis.
+
+**Intermediate/novel tools used**
+1. **Summary Stats** — OLS (Ordinary Least Square) slope (`lm()`). The slope is a per-month rate of change not covered in class and directly answers RQ1; the correlation is a standardized linear association that answers RQ2.
+2. **New Visualization Type** — the heatmap (`geom_tile()` + `scale_fill_viridis_c()`). Chosen over a barplot because the two-dimensional month-by-year structure is the analytical point.
+3. **Dates** — `as.Date()`, `floor_date()`, `month()`, `year()`. Needed to build the `year_month` join key and the calendar-month grouping; class string tools could not produce a Date-typed key without manual parsing, and a Date-typed key is what the join requires.
+
+**Graph types used** Line plot (RQ1, RQ2), scatterplot (RQ2), boxplot (RQ3), heatmap (RQ3). Four distinct types.
+
+**Color and labels.** Color is used in most visualization: two-color line-plus-fit (RQ1), color by variable (RQ2), viridis fill by ozone (RQ3 heatmap). Every plot has human-readable axis labels, and every color or fill scale has a label.
+
+**Interactive and searchable outputs.** The line plots, scatter, and boxplot are rendered with `ggplotly(tooltip = "text")` so hovering reveals the values.
+
+**Outside-class functions and how we learned them.**
+1. `floor_date()` (lubridate) solves the problem of collapsing daily samples to a month key; class tools could not produce a Date-typed month without manual string surgery, and a Date key is required for the join. Learned from the lubridate vignette and `?floor_date`.
+2. `month(year_month, label = TRUE)` (lubridate) produces ordered month labels instead of numeric months, which makes the boxplot and heatmap axes readable without a manual factor reorder. Learned from `?month`.
+3. `scale_fill_viridis_c()` solves readable color in the heatmap for viewers with color-vision deficiency. Learned from the viridis vignette.
+4. `lm()` to compute a linear slope; this is not in this class and is covered in STAT 311. Learned from STAT 311 and `?lm`.
+5. `tibble::rownames_to_column()` converts the row names of `summary(lm())$coefficients` into a `term` column so the slope table shows which row is the intercept and which is the slope; `kable()` drops row names, so without it the table would be unreadable. Learned from the tibble documentation and `?rownames_to_column`.
+
+:::
+
+# II.B: Trend
+
+## Row {height="30%"}
+
+::: {.card title="Question and Approach"}
+
+Has Alert Halon-1211 concentration declined over the matched 2003–2019 window, or has it plateaued during the banking era? We plot time series with an OLS (Ordinary Least Square) trend line and report the fitted slope. The line plot is the right choice for a time series because a slow decline is visually obvious in a way a table cannot show.
+
+:::
+
+## Row {height="70%"}
+
+::: {.card title="Trend Plot"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Alert Halon-1211 (ppt) with OLS trend line."
+p1 <- joined_clean |>
+  ggplot(aes(x = date, y = h1211_ppt)) +
+  geom_line(color = "steelblue") +
+  geom_point(aes(text = paste0(date,
+                               "\nValue: ", h1211_ppt, " ppt")),
+                 size = 1.2, color = "steelblue", alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "firebrick") +
+  labs(x = "Date", y = "Halon-1211 (ppt)",
+       title = "Alert Halon-1211 on matched days") +
+  theme_minimal()
+
+ggplotly(p1, tooltip = "text")
+```
+
+The trend line tells us the direction but not whether the slope is distinguishable from zero, so we fit an explicit linear model and report the coefficients.
+
+:::
+
+::: {.card title="Slope Table"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| #| fig-cap: "Slope table of Halon-1211 Trend"
+trend_fit <- lm(h1211_ppt ~ as.numeric(date), data = joined_clean)
+summary(trend_fit)$coefficients |>
+  as.data.frame() |>
+  tibble::rownames_to_column("term") |>
+  DT::datatable(caption = "OLS slope of Halon-1211 on time (per day, 769 matched days)")
+```
+
+If the slope is negative and its p-value is less than 0.05, the banking era is producing a measurable atmospheric decline at Alert.
+
+:::
+
+# II.C: Association
+
+## Row {height="30%"}
+
+::: {.card title="Question and Approach"}
+
+Is there an association between Halon-1211 and polar-cap ozone, and does its sign match the expectation that lower halon loading accompanies higher ozone (recovery)? Because halon is in ppt and ozone is in DU, the two variables cannot share a y-axis. We use `pivot_longer` to reshape the two columns into long format so that `facet_wrap(scales = "free_y")` can give each variable its own panel and scale.
+
+:::
+
+## Row {height="70%"}
+
+::: {.card title="Both Series Over Time"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Halon-1211 and polar-cap ozone on the matched days, each on its own scale."
+p2 <- joined_clean |>
+  select(date, h1211_ppt, ozone_du) |>
+  pivot_longer(-date, names_to = "variable", values_to = "value") |>
+  ggplot(aes(x = date, y = value, color = variable)) +
+  geom_line() +
+  geom_point(aes(text = paste0(date,
+                               "\nValue: ", value)), 
+             alpha = 0.5, size = 0.1) +
+  facet_wrap(~ variable, scales = "free_y") +
+  labs(x = "Date", y = "Value (ppt for halon, DU for ozone)",
+       color = "Variable",
+       title = "Both variables over matched days, separate scales") +
+  theme_minimal()
+
+ggplotly(p2, tooltip = "text")
+```
+
+:::
+
+::: {.card title="Scatter"}
+
+A scatterplot is a distinct graph type from the line plot and shows the direction and spread of the raw monthly relationship.
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Raw Halon-1211 versus polar-cap ozone on matched days."
+p3 <- joined_clean |>
+  ggplot(aes(x = h1211_ppt, y = ozone_du,
+             text = paste0("Date: ", format(date, "%Y-%m-%d"),
+                           "\nHalon: ", round(h1211_ppt, 2), " ppt",
+                           "\nOzone: ", round(ozone_du, 1), " DU"))) +
+  geom_point(alpha = 0.6, color = "darkgreen") +
+  geom_smooth(method = "lm", se = TRUE, color = "firebrick") +
+  labs(x = "Halon-1211 (ppt)", y = "Polar-cap ozone (DU)") +
+  theme_minimal()
+
+ggplotly(p3, tooltip = "text")
+```
+
+:::
+
+# II.D: Seasonality
+
+## Row {height="30%"}
+
+::: {.card title="Question and Approach"}
+
+Is there seasonality in polar-cap ozone and in Halon-1211? A boxplot by calendar month shows whether values rise and fall systematically across months, and a heatmap of month by year shows whether the cycle is consistent year to year. The heatmap is a New Visualization Type not covered in class; its benefit over a barplot is that it shows both the seasonal and year-to-year structure at once. Because underlying values are daily, each cell is the mean of the daily values in that month of that year. We also remove trends by subtracting each year's mean from every day in that year and average the residuals by month, as raw monthly-mean value would be dominated by any trends and hide the seasonal cycle.
+
+:::
+
+## Row {height="70%"}
+
+::: {.card title="Seasonal Boxplots"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Distribution of de-trended Halon-1211 and polar-cap ozone by calendar month."
+p4 <- joined_clean |>
+  mutate(
+    year = year(date),
+    month = month(date, label = TRUE),
+    h1211_resid = h1211_ppt - ave(h1211_ppt, year, FUN = function(x) mean(x, na.rm = TRUE)),
+    ozone_resid = ozone_du - ave(ozone_du, year, FUN = function(x) mean(x, na.rm = TRUE))
+  ) |>
+  select(month, h1211_resid, ozone_resid) |>
+  pivot_longer(-month, names_to = "variable", values_to = "value") |>
+  ggplot(aes(x = month, y = value)) +
+  geom_boxplot(show.legend = FALSE) +
+  facet_wrap(~ variable, scales = "free_y") +
+  labs(x = "Calendar month",
+       y = "Residual of Halon-1211 (ppt) / ozone (DU)",
+       title = "Seasonal cycle by calendar month") +
+  theme_minimal()
+
+ggplotly(p4, tooltip = "text")
+```
+
+:::
+
+::: {.card title="Heatmap of Ozone"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Monthly mean de-trended ozone by month and year."
+joined_clean |>
+  mutate(year = year(year_month), month = month(year_month, label = TRUE)) |>
+  group_by(year) |>
+  mutate(resid = ozone_du - mean(ozone_du, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(year, month) |>
+  summarize(resid = mean(resid, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(text = paste0("\nYear_Month: ", year, month,
+                           "\nResidual: ", resid), 
+         x = year, y = month, fill = resid)) +
+  geom_tile() +
+  scale_fill_viridis_c(name = "Ozone Residual (DU)") +
+  labs(x = "Year", y = "Month", title = "Polar-cap ozone, month by year") +
+  theme_minimal()
+```
+
+:::
+
+::: {.card title="Heatmap of Halon-1211"}
+
+```{r}
+#| code-fold: true
+#| echo: true
+#| fig-cap: "Monthly mean de-trended Halon-1211 by month and year."
+joined_clean |>
+  mutate(year = year(date), month = month(date, label = TRUE)) |>
+  group_by(year) |>
+  mutate(resid = h1211_ppt - mean(h1211_ppt, na.rm = TRUE)) |>
+  ungroup() |>
+  group_by(year, month) |>
+  summarize(resid = mean(resid, na.rm = TRUE), .groups = "drop") |>
+  ggplot(aes(text = paste0("\nYear_Month: ", year, month,
+                           "\nResidual: ", resid), 
+             x = year, y = month, fill = resid)) +
+  geom_tile() +
+  scale_fill_viridis_c(name = "Halon-1211 Residual (ppt)") +
+  labs(x = "Year", y = "Month",
+       title = "Halon-1211 seasonal residuals, month by year") +
+  theme_minimal()
+```
+
+:::
+
+# III: Conclusion
+
+## Row {height="70%"}
+
+::: {.card title="RQ1: Trend"}
+
+Halon-1211 at Alert declined over the matched window. The Trend Plot shows concentrations falling from about 4.4–4.5 ppt in 2003–2006 to about 3.2 ppt by 2020. The Slope Table gives a fitted slope of about −0.0068 ppt per day, with a t value of about −142 and p < 0.001. This is a steady decline, not a plateau. The decline is slow at first and steepens only modestly: early concentrations sit slightly above the straight line, so the linear fit slightly overstates the early values. This slow start is expected for a long-lived compound. Halon-1211 has an atmospheric lifetime of serveral decades, so emissions released before the matched window were still resident in the atmosphere during the early 2000s, and the concentration at any moment reflects accumulated past emissions rather than current releases alone. A falling concentration therefore shows only that releases are running below what the atmosphere removes; it does not prove the banks are not leaking, and it reflects a single station.
+
+:::
+
+::: {.card title="RQ2: Association"}
+
+The *Both Series Over Time* plot shows halon concentrations falling steadily, while polar-cap ozone shows no obvious long-term trend and is dominated by its seasonal cycle. The Scatter is a broad cloud of points with no clear slope. Its vertical streaks are stretches of time where halon barely changes but ozone sweeps through its full seasonal range.
+
+So any correlation here may just reflect halon's steady decline and ozone's seasonal swings, not a real connection between them. The trend-removed plots in the Seasonality section also show that halon has its own seasonal cycle. We did not find clear evidence that falling halon-1211 is accompanying rising ozone.
+
+:::
+
+::: {.card title="RQ3: Seasonality"}
+
+Polar-cap ozone has a very consistent seasonal cycle. The Seasonal Boxplots show it peaking in February through April and bottoming out in August through October, and the ozone Heatmap shows the exact same pattern in every year. Initially, Halon-1211 appears to have no seasonal pattern, because the wide boxes in its original boxplot reflect the steady decline spread across all years rather than seasonal swings. Once that trend is removed, a seasonal cycle becomes visible. The residual boxplots and the Halon-1211 residual Heatmap consistently show halon running above its trend in January through April and below it in August through November. This cycle is small, only about 0.05 ppt on either side of the trend, compared with the roughly 1.4 ppt decline over the whole window. It also lines up with ozone, which is high in late winter and spring and low in late summer and fall.
+
+*Blank cells in the heatmaps are months with no matched days.*
+
+:::
+
+## Row {height="30%"}
+
+::: {.card title="What This Means for the Banking Approach"}
+
+We found two things. First, halon-1211 concentrations at Alert decreased, even though the Protocol relied on banking instead of an outright ban. Second, we could not show that this decline is helping the ozone layer. Ozone's seasonal and annual swings are considerably larger than any change we could attribute to halon, so a small recovery signal would be incredibly hard for us to catch. For policy analysts evaluating the Protocol's non-CFC provisions, banking appears to be working on halon levels, but whether it is protecting ozone remains an open question. That question is also constrained by the length of the record: seventeen years is a short slice of a multi-decade atmospheric process, and the slow early decline reflects the long lifetime of halon, not a failure of the policy.
+
+:::
+
+::: {.card title="Limitations"}
+
+- **Short record.** Seventeen years may be too short to detect ozone recovery.
+- **Natural variability.** Arctic ozone varies a lot with the polar vortex and stratospheric temperatures, which can easily bury a small chemical signal.
+- **Lag.** Surface halon takes years to reach the stratosphere, so ozone may respond later than our matched-day comparison allows.
+- **Spatial mismatch.** Alert is a single high-Arctic point measurement, while the ozone value is a polar-cap average, so the halon side of the comparison describes one location rather than a regional or global picture.
+- **Species.** The analysis covers Halon-1211 alone; other halons such as Halon-1301 and Halon-2402 have different lifetimes and emission histories, so the results may not generalize to the halon family as a whole.
+
+:::
+
+::: {.card title="Future Work"}
+
+Our trend-removed plots show that halon has its own seasonal cycle that is in step with ozone's. A natural next step is to remove the seasonal cycle from both series before testing the association, so the comparison is not dominated by the shared annual pattern. A longer record and additional stations, including the Southern Hemisphere, would also give a stronger test of whether ozone tracks halon. A further extension is to bring in other halons, such as Halon-1301 and Halon-2402, which have different lifetimes and emission histories; comparing them would show whether the slow early decline is a general feature of long-lived halons or specific to Halon-1211, and whether their combined effect on polar ozone is larger than any single compound suggests.
+
+:::
