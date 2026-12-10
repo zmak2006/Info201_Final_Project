@@ -54,4 +54,4 @@ Data are not included in this repository. To reproduce, download the following f
 
 ## License
 
-Code in this repository is released under the MIT License. The NOAA and NASA datasets are public domain and remain subject to their own terms of use.
+The NOAA and NASA datasets are public domain and remain subject to their own terms of use.
