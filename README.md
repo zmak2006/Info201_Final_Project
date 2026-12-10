@@ -4,7 +4,7 @@ A Quarto dashboard that asks whether Halon-1211 concentrations at Alert, Nunavut
 
 ## Dashboard
 
-To view the dashboard: https://zmak2006.github.io/Info201_Final_Project/AC-8%20Data%20Analysis%20and%20Dashboard.html
+To view the dashboard: https://zmak2006.github.io/Info201_Final_Project/
 
 ## Overview
 
