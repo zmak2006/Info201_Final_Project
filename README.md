@@ -2,6 +2,10 @@
 
 A Quarto dashboard that asks whether Halon-1211 concentrations at Alert, Nunavut, declined under the Montreal Protocol's "banking" regime, and whether that decline is associated with polar-cap ozone recovery.
 
+## Dashboard
+
+To view the dashboard: https://zmak2006.github.io/Info201_Final_Project/AC-8%20Data%20Analysis%20and%20Dashboard.html
+
 ## Overview
 
 Halons are brominated ozone-depleting substances used in fire-suppression systems. Unlike CFCs, they were controlled under the Montreal Protocol through "banking" and recycling rather than a production ban, because fire safety cannot be switched off overnight. This project asks three questions of a joined daily dataset:
